@@ -1,0 +1,51 @@
+---
+- name: Seed GitOps on a new cluster
+  when: not ansible_check_mode
+  block:
+    - name: Look for the Argo CD Application CRD
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl get crd applications.argoproj.io
+        --ignore-not-found -o name
+      register: argocd_crd
+      changed_when: false
+
+    - name: Look for the Pi application
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl -n argocd get application.argoproj.io prnvbn-pi
+        --ignore-not-found -o name
+      register: argocd_application
+      changed_when: false
+      when: argocd_crd.stdout != ''
+
+    - name: Install the controller and hand reconciliation to Argo CD
+      when: argocd_application.stdout | default('') == ''
+      block:
+        - name: Check the controller image architecture
+          ansible.builtin.assert:
+            that: ansible_facts['architecture'] in ['aarch64', 'x86_64']
+            fail_msg: Use a 64-bit Raspberry Pi OS for Argo CD.
+
+        - name: Stage the Argo CD installation manifests
+          ansible.builtin.copy:
+            src: "{{ role_path }}/install/"
+            dest: /var/cache/argocd-bootstrap/
+            mode: "0644"
+            directory_mode: "0755"
+
+        - name: Apply the Argo CD installation
+          ansible.builtin.command: >-
+            /usr/local/bin/k3s kubectl apply --server-side
+            -k /var/cache/argocd-bootstrap
+          changed_when: true
+
+        - name: Wait for the Application CRD
+          ansible.builtin.command: >-
+            /usr/local/bin/k3s kubectl wait --for=condition=Established
+            --timeout=120s crd/applications.argoproj.io
+          changed_when: false
+
+        - name: Apply the bootstrap Application
+          ansible.builtin.command:
+            cmd: /usr/local/bin/k3s kubectl apply --server-side -f -
+            stdin: "{{ lookup('ansible.builtin.file', role_path ~ '/tasks/bootstrap.yaml') }}"
+          changed_when: true

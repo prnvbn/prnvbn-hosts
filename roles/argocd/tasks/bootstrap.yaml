@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prnvbn-pi
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/prnvbn/prnvbn-hosts.git
+    targetRevision: main
+    path: clusters/prnvbn-pi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

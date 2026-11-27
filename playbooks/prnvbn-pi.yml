@@ -27,3 +27,7 @@
     - name: Install K3s
       ansible.builtin.import_role:
         name: k3s
+
+    - name: Bootstrap Argo CD
+      ansible.builtin.import_role:
+        name: argocd
