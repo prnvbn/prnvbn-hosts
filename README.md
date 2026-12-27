@@ -8,5 +8,3 @@ ansible-playbook playbooks/prnvbn-pi.yml --ask-become-pass
 ansible-playbook playbooks/kubeconfig.yml --ask-become-pass
 kubectl --context prnvbn-pi get nodes
 ```
-
-On a new cluster, [install the age key and verify Flux](clusters/README.md).

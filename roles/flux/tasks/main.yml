@@ -1,5 +1,5 @@
 ---
-- name: Seed GitOps on a new cluster
+- name: Bootstrap Flux and its SOPS key
   when: not ansible_check_mode
   vars:
     flux_manifests: "{{ playbook_dir }}/../clusters/prnvbn-pi/flux-system"
@@ -20,7 +20,7 @@
       changed_when: false
       when: flux_crd.stdout != ''
 
-    - name: Install Flux and hand reconciliation to Git
+    - name: Install Flux
       when: flux_root.stdout | default('') == ''
       block:
         - name: Install the Flux namespace, CRDs and controllers
@@ -36,12 +36,50 @@
             crd/kustomizations.kustomize.toolkit.fluxcd.io
           changed_when: false
 
-        - name: Connect Flux to the main branch
+    - name: Look for the SOPS decryption key
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl -n flux-system get secret sops-age
+        --ignore-not-found -o name
+      register: flux_age_secret
+      changed_when: false
+
+    - name: Bootstrap the missing SOPS key
+      when: flux_age_secret.stdout == ''
+      vars:
+        flux_age_file: "{{ flux_age_key_file | expanduser | realpath }}"
+      block:
+        - name: Derive the age recipient on the Ansible control machine
           ansible.builtin.command:
-            cmd: /usr/local/bin/k3s kubectl apply --server-side -f -
-            stdin: "{{ lookup('ansible.builtin.file', flux_manifests ~ '/gotk-sync.yaml') }}"
+            argv: [age-keygen, -y, "{{ flux_age_file }}"]
+          delegate_to: localhost
+          become: false
+          register: flux_age_recipient
+          changed_when: false
+
+        - name: Check the recipient before sending the key to the Pi
+          vars:
+            sops_config: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../.sops.yaml') | from_yaml }}"
+          ansible.builtin.assert:
+            that: flux_age_recipient.stdout == sops_config.creation_rules[0].age
+            fail_msg: Set flux_age_key_file in inventory.yml to the private key matching .sops.yaml.
+            quiet: true
+
+        - name: Create the Flux decryption Secret
+          ansible.builtin.command:
+            cmd: /usr/local/bin/k3s kubectl -n flux-system create -f -
+            stdin: |
+              apiVersion: v1
+              kind: Secret
+              metadata:
+                name: sops-age
+              data:
+                keys.agekey: {{ lookup('ansible.builtin.file', flux_age_file, rstrip=false) | b64encode }}
+          no_log: true
           changed_when: true
 
-        - name: Explain the one-time SOPS setup
-          ansible.builtin.debug:
-            msg: Install the sops-age Secret as described in clusters/README.md to enable decryption.
+    - name: Connect Flux to the main branch
+      ansible.builtin.command:
+        cmd: /usr/local/bin/k3s kubectl apply --server-side -f -
+        stdin: "{{ lookup('ansible.builtin.file', flux_manifests ~ '/gotk-sync.yaml') }}"
+      when: flux_root.stdout | default('') == ''
+      changed_when: true

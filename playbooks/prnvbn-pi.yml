@@ -31,4 +31,3 @@
     - name: Bootstrap Flux
       ansible.builtin.import_role:
         name: flux
-      tags: [flux]
