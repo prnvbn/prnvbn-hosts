@@ -12,8 +12,7 @@ Check the cluster on the Pi:
 sudo k3s kubectl get nodes
 ```
 
-The admin kubeconfig is `/etc/rancher/k3s/k3s.yaml`, readable by root. K3s includes
-CoreDNS for cluster DNS.
+The admin kubeconfig is `/etc/rancher/k3s/k3s.yaml`, readable by root. K3s includes CoreDNS for cluster DNS.
 
 ## Generate the local kubeconfig
 
