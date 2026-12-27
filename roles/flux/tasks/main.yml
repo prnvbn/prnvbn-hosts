@@ -23,17 +23,6 @@
     - name: Install Flux and hand reconciliation to Git
       when: flux_root.stdout | default('') == ''
       block:
-        - name: Check for the previous GitOps installation
-          ansible.builtin.command: >-
-            /usr/local/bin/k3s kubectl get namespace argocd --ignore-not-found -o name
-          register: flux_legacy_namespace
-          changed_when: false
-
-        - name: Prevent two controllers from managing the Pi
-          ansible.builtin.assert:
-            that: flux_legacy_namespace.stdout == ''
-            fail_msg: The argocd namespace still exists. Detach the Pi application without deleting its resources and retire Argo CD before bootstrapping Flux.
-
         - name: Install the Flux namespace, CRDs and controllers
           ansible.builtin.command:
             cmd: /usr/local/bin/k3s kubectl apply --server-side -f -

@@ -56,7 +56,20 @@
   register: network_dns_update
   changed_when: true
 
-# Reapply on every run so a previously interrupted run also applies saved settings.
+- name: Read the active DNS servers
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - --get-values
+      - IP4.DNS,IP6.DNS
+      - device
+      - show
+      - "{{ network_dns_interface }}"
+  register: network_dns_active
+  changed_when: false
+  check_mode: false
+
+# A previous run may have saved the profile without activating it.
 - name: Apply DNS settings without restarting the connection
   ansible.builtin.command:
     argv:
@@ -64,4 +77,7 @@
       - device
       - reapply
       - "{{ network_dns_interface }}"
-  changed_when: network_dns_update is changed
+  when: >-
+    network_dns_update is changed or
+    (network_dns_active.stdout_lines | reject('equalto', '') | list) != network_dns_servers
+  changed_when: true
