@@ -4,6 +4,7 @@ resources:
   - storage.yaml
   - deployment.yaml
   - dns.yaml
+  - secret.sops.yaml
 images:
   - name: docker.io/pihole/pihole
     newTag: "2026.12.0"

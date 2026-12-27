@@ -1,0 +1,58 @@
+---
+- name: Seed GitOps on a new cluster
+  when: not ansible_check_mode
+  vars:
+    flux_manifests: "{{ playbook_dir }}/../clusters/prnvbn-pi/flux-system"
+  block:
+    - name: Look for the Flux Kustomization CRD
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl get crd kustomizations.kustomize.toolkit.fluxcd.io
+        --ignore-not-found -o name
+      register: flux_crd
+      changed_when: false
+
+    - name: Look for the root Kustomization
+      ansible.builtin.command: >-
+        /usr/local/bin/k3s kubectl -n flux-system get
+        kustomizations.kustomize.toolkit.fluxcd.io flux-system
+        --ignore-not-found -o name
+      register: flux_root
+      changed_when: false
+      when: flux_crd.stdout != ''
+
+    - name: Install Flux and hand reconciliation to Git
+      when: flux_root.stdout | default('') == ''
+      block:
+        - name: Check for the previous GitOps installation
+          ansible.builtin.command: >-
+            /usr/local/bin/k3s kubectl get namespace argocd --ignore-not-found -o name
+          register: flux_legacy_namespace
+          changed_when: false
+
+        - name: Prevent two controllers from managing the Pi
+          ansible.builtin.assert:
+            that: flux_legacy_namespace.stdout == ''
+            fail_msg: The argocd namespace still exists. Detach the Pi application without deleting its resources and retire Argo CD before bootstrapping Flux.
+
+        - name: Install the Flux namespace, CRDs and controllers
+          ansible.builtin.command:
+            cmd: /usr/local/bin/k3s kubectl apply --server-side -f -
+            stdin: "{{ lookup('ansible.builtin.file', flux_manifests ~ '/gotk-components.yaml') }}"
+          changed_when: true
+
+        - name: Wait for the Flux source and reconciliation APIs
+          ansible.builtin.command: >-
+            /usr/local/bin/k3s kubectl wait --for=condition=Established --timeout=120s
+            crd/gitrepositories.source.toolkit.fluxcd.io
+            crd/kustomizations.kustomize.toolkit.fluxcd.io
+          changed_when: false
+
+        - name: Connect Flux to the main branch
+          ansible.builtin.command:
+            cmd: /usr/local/bin/k3s kubectl apply --server-side -f -
+            stdin: "{{ lookup('ansible.builtin.file', flux_manifests ~ '/gotk-sync.yaml') }}"
+          changed_when: true
+
+        - name: Explain the one-time SOPS setup
+          ansible.builtin.debug:
+            msg: Install the sops-age Secret as described in clusters/README.md to enable decryption.

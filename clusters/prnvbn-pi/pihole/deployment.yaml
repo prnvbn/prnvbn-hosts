@@ -20,6 +20,11 @@ spec:
         - name: pihole
           image: docker.io/pihole/pihole
           env:
+            - name: FTLCONF_webserver_api_password
+              valueFrom:
+                secretKeyRef:
+                  name: pihole-admin
+                  key: password
             - name: TZ
               value: Europe/London
             - name: FTLCONF_dns_listeningMode
