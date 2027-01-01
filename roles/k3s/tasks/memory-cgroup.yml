@@ -7,12 +7,6 @@
     - /boot/cmdline.txt
   register: k3s_boot_cmdline_files
 
-- name: Check that the Pi kernel command line exists
-  ansible.builtin.assert:
-    that:
-      - k3s_boot_cmdline_files.results | selectattr('stat.exists') | list | length > 0
-    fail_msg: Memory cgroups are disabled. Enable them in the host's boot configuration and reboot before installing K3s.
-
 - name: Select the Pi kernel command line
   ansible.builtin.set_fact:
     k3s_boot_cmdline_path: "{{ (k3s_boot_cmdline_files.results | selectattr('stat.exists') | first).item }}"

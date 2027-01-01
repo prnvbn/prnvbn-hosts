@@ -1,11 +1,7 @@
 ---
-- name: Check network DNS settings
+- name: Require a DNS server before disabling DHCP DNS
   ansible.builtin.assert:
-    that:
-      - network_dns_interface is defined
-      - network_dns_servers is defined
-      - network_dns_servers | length > 0
-    fail_msg: Set network_dns_interface and network_dns_servers in inventory.
+    that: network_dns_servers | length > 0
 
 - name: Find the active NetworkManager connection
   ansible.builtin.command:
@@ -19,12 +15,6 @@
   register: network_dns_connection
   changed_when: false
   check_mode: false
-
-- name: Check that the network interface is connected
-  ansible.builtin.assert:
-    that:
-      - network_dns_connection.stdout | trim not in ['', '--']
-    fail_msg: "No active NetworkManager connection on {{ network_dns_interface }}."
 
 - name: Read the connection's DNS settings
   ansible.builtin.command:

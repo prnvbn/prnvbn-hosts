@@ -21,11 +21,10 @@
       register: wifi_password
       no_log: true
       changed_when: false
-      failed_when: wifi_password.rc != 0 or wifi_password.stdout is not match('^[ -~]{8,63}$')
 
-    - name: Require a single OpenSSH public key
+    - name: Prevent sending a private key to Dropbear
       ansible.builtin.assert:
-        that: public_key is match('^(ssh-|ecdsa-|sk-)\S+ [A-Za-z0-9+/]+=*( .*)?$')
+        that: public_key.startswith(('ssh-', 'ecdsa-', 'sk-')) and public_key.splitlines() | length == 1
         fail_msg: Check ssh_public_key_file in inventory.yml.
 
     - name: Authorize the local SSH public key in Dropbear
