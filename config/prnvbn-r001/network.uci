@@ -1,0 +1,4 @@
+set network.lan.proto='static'
+set network.lan.ipaddr='10.0.0.1/24'
+
+set network.wan.proto='dhcp'

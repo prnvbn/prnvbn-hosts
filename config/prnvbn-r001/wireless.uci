@@ -1,0 +1,17 @@
+set wireless.radio0.country='GB'
+set wireless.default_radio0.mode='ap'
+set wireless.default_radio0.network='lan'
+set wireless.default_radio0.ssid='prnvbn - 2.4 Ghz'
+set wireless.default_radio0.encryption='sae-mixed'
+set wireless.default_radio0.key={{ wifi_password.stdout | quote }}
+set wireless.default_radio0.disabled='0'
+set wireless.radio0.disabled='0'
+
+set wireless.radio1.country='GB'
+set wireless.default_radio1.mode='ap'
+set wireless.default_radio1.network='lan'
+set wireless.default_radio1.ssid='prnvbn - 5.0 Ghz'
+set wireless.default_radio1.encryption='sae-mixed'
+set wireless.default_radio1.key={{ wifi_password.stdout | quote }}
+set wireless.default_radio1.disabled='0'
+set wireless.radio1.disabled='0'

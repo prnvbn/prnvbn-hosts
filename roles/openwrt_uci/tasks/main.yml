@@ -1,0 +1,23 @@
+---
+- name: Stop if the router has pending UCI edits
+  ansible.builtin.raw: pending=$(uci changes) && test -z "$pending"
+  changed_when: false
+
+- name: Send UCI batches over stdin to keep secrets out of SSH arguments
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -oBatchMode=yes
+      - -oStrictHostKeyChecking=yes
+      - "{{ hostvars[inventory_hostname].ansible_user }}@{{ hostvars[inventory_hostname].ansible_host }}"
+      - uci batch
+    stdin: "{{ lookup('ansible.builtin.template', item) | trim }}"
+  delegate_to: localhost
+  loop: "{{ query('ansible.builtin.fileglob', uci_config_dir ~ '/*.uci') | sort }}"
+  no_log: "{{ item | basename == 'wireless.uci' }}"
+  register: batches
+  failed_when: batches.rc != 0 or 'uci:' in batches.stderr
+
+- name: Commit and reload OpenWrt configuration
+  ansible.builtin.raw: uci commit && /sbin/reload_config
+  when: batches.changed

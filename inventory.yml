@@ -1,5 +1,9 @@
 all:
   hosts:
+    prnvbn-r001:
+      ansible_host: 10.0.0.1
+      ansible_user: root
+      ssh_public_key_file: ~/.ssh/id_ed25519.pub
     prnvbn-pi:
       ansible_host: prnvbn-pi.local
       ansible_user: prnvbn

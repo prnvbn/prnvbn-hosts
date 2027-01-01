@@ -1,0 +1,43 @@
+---
+- name: Configure prnvbn-r001
+  hosts: prnvbn-r001
+  gather_facts: false
+  vars:
+    uci_config_dir: "{{ playbook_dir }}/../config/prnvbn-r001"
+    public_key: "{{ lookup('ansible.builtin.file', ssh_public_key_file | expanduser) }}"
+
+  pre_tasks:
+    - name: Decrypt the Wi-Fi password on the Mac
+      ansible.builtin.command:
+        argv:
+          [
+            sops,
+            decrypt,
+            --extract,
+            '["wifi_password"]',
+            "{{ uci_config_dir }}/secrets.sops.yaml",
+          ]
+      delegate_to: localhost
+      register: wifi_password
+      no_log: true
+      changed_when: false
+      failed_when: wifi_password.rc != 0 or wifi_password.stdout is not match('^[ -~]{8,63}$')
+
+    - name: Require a single OpenSSH public key
+      ansible.builtin.assert:
+        that: public_key is match('^(ssh-|ecdsa-|sk-)\S+ [A-Za-z0-9+/]+=*( .*)?$')
+        fail_msg: Check ssh_public_key_file in inventory.yml.
+
+    - name: Authorize the local SSH public key in Dropbear
+      ansible.builtin.raw: |
+        set -eu
+        umask 077
+        keys=/etc/dropbear/authorized_keys
+        if [ -f "$keys" ] && grep -qF {{ public_key.split()[1] | quote }} "$keys"; then exit 0; fi
+        printf '\n%s\n' {{ public_key | quote }} >> "$keys"
+        echo installed
+      register: key_result
+      changed_when: "'installed' in key_result.stdout"
+
+  roles:
+    - openwrt_uci
